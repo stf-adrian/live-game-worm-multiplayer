@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            background-color: #111;
+            color: #fff;
+        }
+
+        #gameGrid {
+            width: 100vw;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+            grid-template-rows: repeat(auto-fit, minmax(50px, 1fr));
+            gap: 1px;
+            background-color: #222;
+            padding: 0;
+        }
+
+        .grid-cell {
+            background-color: #1a1a1a;
+            border: 1px solid #333;
+            position: relative;
+        }
+
+        #status {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            font-size: 14px;
+            padding: 8px 12px;
+            border-radius: 5px;
+            z-index: 100;
+        }
+
+        #status.connected {
+            background-color: #4CAF50;
+        }
+
+        #status.disconnected {
+            background-color: #f44336;
+        }
+
+        #userId {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            font-size: 12px;
+            padding: 8px 12px;
+            background-color: #333;
+            border-radius: 5px;
+            z-index: 100;
+            text-align: right;
+        }
+
+        #mouseCoords {
+            position: fixed;
+            top: 50px;
+            right: 10px;
+            font-size: 12px;
+            padding: 8px 12px;
+            background-color: #333;
+            border-radius: 5px;
+            z-index: 100;
+        }
+
+        #playerCount {
+            position: fixed;
+            top: 90px;
+            right: 10px;
+            font-size: 12px;
+            padding: 8px 12px;
+            background-color: #333;
+            border-radius: 5px;
+            z-index: 100;
+        }
+
+        .cursor {
+            position: fixed;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 50;
+            background-color: #2196F3;
+        }
+
+        .cursor-label {
+            position: fixed;
+            font-size: 10px;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body>
+    <div id="status" class="disconnected">Disconnected</div>
+    <div id="userId">User ID: Loading...</div>
+    <div id="mouseCoords">X: 0, Y: 0</div>
+    <div id="playerCount">Players: 0</div>
+    <div id="gameGrid"></div>
+
+    <script>
+        let ws;
+        let userId;
+        let currentMouseX = 0;
+        let currentMouseY = 0;
+        const otherCursors = new Map();
+
+        // Initialize user ID
+        function initializeUserId() {
+            let storedUserId = localStorage.getItem('userId');
+            if (!storedUserId) {
+                const currentTime = Date.now();
+                const randomValue = Math.floor(Math.random() * 5);
+                storedUserId = currentTime + '-' + randomValue;
+                localStorage.setItem('userId', storedUserId);
+            }
+            userId = storedUserId;
+            document.getElementById('userId').textContent = 'User ID: ' + userId.slice(0, 15) + '...';
+            console.log('User ID:', userId);
+        }
+
+        // Create grid
+        function createGrid() {
+            const gameGrid = document.getElementById('gameGrid');
+            const cellSize = 50;
+            const cols = Math.ceil(window.innerWidth / cellSize);
+            const rows = Math.ceil(window.innerHeight / cellSize);
+
+            gameGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            gameGrid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+
+            for (let i = 0; i < cols * rows; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell';
+                gameGrid.appendChild(cell);
+            }
+        }
+
+        // Track mouse movement
+        function trackMouse(e) {
+            currentMouseX = e.clientX;
+            currentMouseY = e.clientY;
+            document.getElementById('mouseCoords').textContent = 'X: ' + currentMouseX + ', Y: ' + currentMouseY;
+        }
+
+        // Send mouse position every 1ms
+        function startSendingMousePosition() {
+            setInterval(() => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    const data = {
+                        user: userId,
+                        position: {
+                            x: currentMouseX,
+                            y: currentMouseY
+                        }
+                    };
+                    ws.send(JSON.stringify(data));
+                }
+            }, 1);
+        }
+
+        function connectWebSocket() {
+            // Connect to the WebSocket server
+            ws = new WebSocket('ws://192.168.100.24:4444');
+
+            ws.onopen = function() {
+                document.getElementById('status').textContent = 'Connected';
+                document.getElementById('status').classList.remove('disconnected');
+                document.getElementById('status').classList.add('connected');
+                startSendingMousePosition();
+            };
+
+            ws.onmessage = function(event) {
+                try {
+                    const positions = JSON.parse(event.data);
+
+                    // Update player count
+                    const playerCount = Object.keys(positions).length;
+                    document.getElementById('playerCount').textContent = 'Players: ' + playerCount;
+
+                    // positions is an object with user IDs as keys
+                    for (const [user, position] of Object.entries(positions)) {
+                        if (position && position.x !== undefined && position.y !== undefined) {
+                            updateOtherCursor(user, position);
+                        }
+                    }
+                } catch (e) {
+                    // Silent catch
+                }
+            };
+
+            ws.onerror = function(error) {
+                // Silent error
+            };
+
+            ws.onclose = function() {
+                document.getElementById('status').textContent = 'Disconnected';
+                document.getElementById('status').classList.remove('connected');
+                document.getElementById('status').classList.add('disconnected');
+                // Try to reconnect after 3 seconds
+                setTimeout(connectWebSocket, 3000);
+            };
+        }
+
+        function updateOtherCursor(user, position) {
+            // if (user === userId) return; // Don't show own cursor
+
+            if (!otherCursors.has(user)) {
+                const cursor = document.createElement('div');
+                cursor.className = 'cursor';
+                cursor.style.backgroundColor = '#2196F3';
+                document.body.appendChild(cursor);
+
+                const label = document.createElement('div');
+                label.className = 'cursor-label';
+                label.textContent = user.slice(0, 8);
+                label.style.color = '#2196F3';
+                document.body.appendChild(label);
+
+                otherCursors.set(user, { cursor, label, color: '#2196F3' });
+            }
+
+            const cursorData = otherCursors.get(user);
+            cursorData.cursor.style.left = (position.x - 7.5) + 'px';
+            cursorData.cursor.style.top = (position.y - 7.5) + 'px';
+            cursorData.label.style.left = (position.x + 10) + 'px';
+            cursorData.label.style.top = (position.y + 10) + 'px';
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeUserId();
+            createGrid();
+            document.addEventListener('mousemove', trackMouse);
+            connectWebSocket();
+        });
+    </script>
+</body>
+</html>
