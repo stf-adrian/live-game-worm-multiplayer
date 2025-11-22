@@ -31,10 +31,16 @@ const server = Bun.serve({
             try {
                 const messageStr = typeof message === 'string' ? message : message.toString();
                 const data = JSON.parse(messageStr);
+                
+                // Handle ping request
+                if (data.ping) {
+                    ws.send(JSON.stringify({ pong: true }));
+                    return;
+                }
+                
                 if (data.user && data.position) {
                     // Save user position
                     userPositions.set(data.user, data.position);
-                    console.log("Position updated for user:", data.user);
                 }
             } catch (e) {
                 console.log("Received:", message);

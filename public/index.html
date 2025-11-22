@@ -87,6 +87,17 @@
             z-index: 100;
         }
 
+        #ping {
+            position: fixed;
+            top: 130px;
+            right: 10px;
+            font-size: 12px;
+            padding: 8px 12px;
+            background-color: #333;
+            border-radius: 5px;
+            z-index: 100;
+        }
+
         .cursor {
             position: fixed;
             width: 15px;
@@ -111,6 +122,7 @@
     <div id="userId">User ID: Loading...</div>
     <div id="mouseCoords">X: 0, Y: 0</div>
     <div id="playerCount">Players: 0</div>
+    <div id="ping">Ping: -- ms</div>
     <div id="gameGrid"></div>
 
     <script>
@@ -119,6 +131,8 @@
         let currentMouseX = 0;
         let currentMouseY = 0;
         const otherCursors = new Map();
+        let lastPingTime = 0;
+        let ping = 0;
 
         // Initialize user ID
         function initializeUserId() {
@@ -160,6 +174,7 @@
 
         // Send mouse position every 1ms
         function startSendingMousePosition() {
+            
             setInterval(() => {
                 if (ws && ws.readyState === WebSocket.OPEN) {
                     const data = {
@@ -172,6 +187,15 @@
                     ws.send(JSON.stringify(data));
                 }
             }, 1);
+            
+            // Send ping every 1000ms
+            setInterval(() => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    lastPingTime = Date.now();
+                    console.log("Sending ping",lastPingTime);
+                    ws.send(JSON.stringify({ ping: true }));
+                }
+            }, 1000);
         }
 
         function connectWebSocket() {
@@ -187,7 +211,17 @@
 
             ws.onmessage = function(event) {
                 try {
-                    const positions = JSON.parse(event.data);
+                    const data = JSON.parse(event.data);
+                    
+                    // Check if this is a pong response
+                    if (data.pong === true) {
+                        ping = Date.now() - lastPingTime;
+                        document.getElementById('ping').textContent = 'Ping: ' + ping + ' ms';
+                        console.log("Received pong, ping:", ping);
+                        return;
+                    }
+
+                    const positions = data;
 
                     // Update player count
                     const playerCount = Object.keys(positions).length;
