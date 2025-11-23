@@ -14,7 +14,7 @@ export default defineConfig({
     tailwindcss()
   ],
   build: {
-    outDir: '../public/frontent',
+    outDir: '../public/frontend',
   },
   resolve: {
     alias: {

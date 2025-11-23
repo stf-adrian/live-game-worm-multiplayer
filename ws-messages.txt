@@ -1,0 +1,18 @@
+[2025-11-22T15:17:25.251Z] Starting test...
+[2025-11-22T15:17:25.257Z] ============================================================
+[2025-11-22T15:17:25.258Z] Authenticating as "TestPlayer"...
+[2025-11-22T15:17:25.293Z] ✓ Authentication successful. CryptoId: 2ef106b0-fc21-4b6a-bf4f-e8ebfdd800b5
+[2025-11-22T15:17:25.295Z] CryptoId received: 2ef106b0-fc21-4b6a-bf4f-e8ebfdd800b5
+[2025-11-22T15:17:25.296Z] Connecting to WebSocket...
+[2025-11-22T15:17:25.302Z] ✓ WebSocket connected
+[2025-11-22T15:17:25.303Z] → SEND: {"type":"join","cryptoId":"2ef106b0-fc21-4b6a-bf4f-e8ebfdd800b5","name":"TestPlayer"}
+[2025-11-22T15:17:25.808Z] → SEND: {"type":"start","cryptoId":"2ef106b0-fc21-4b6a-bf4f-e8ebfdd800b5"}
+[2025-11-22T15:17:26.096Z] ← RECEIVE: {"type":"gameState","players":[{"name":"23","status":"playing","snake":{"head":{"x":9,"y":66},"body":[{"x":9,"y":67}]}},{"name":"TestPlayer","status":"playing","snake":{"head":{"x":99,"y":280},"body":[{"x":99,"y":279}]},"direction":"down"},{"name":"TestPlayer","status":"playing","snake":{"head":{"x":50,"y":8},"body":[{"x":50,"y":9}]}}]}
+[2025-11-22T15:17:26.322Z] → SEND: {"type":"move","cryptoId":"2ef106b0-fc21-4b6a-bf4f-e8ebfdd800b5","direction":"right"}
+[2025-11-22T15:17:26.631Z] → SEND: {"type":"move","cryptoId":"2ef106b0-fc21-4b6a-bf4f-e8ebfdd800b5","direction":"down"}
+[2025-11-22T15:17:27.093Z] ← RECEIVE: {"type":"gameState","players":[{"name":"23","status":"playing","snake":{"head":{"x":9,"y":66},"body":[{"x":9,"y":67}]}},{"name":"TestPlayer","status":"playing","snake":{"head":{"x":99,"y":281},"body":[{"x":99,"y":280}]},"direction":"down"},{"name":"TestPlayer","status":"playing","snake":{"head":{"x":50,"y":9},"body":[{"x":50,"y":8}]},"direction":"down"}]}
+[2025-11-22T15:17:28.103Z] ← RECEIVE: {"type":"gameState","players":[{"name":"23","status":"playing","snake":{"head":{"x":9,"y":66},"body":[{"x":9,"y":67}]}},{"name":"TestPlayer","status":"playing","snake":{"head":{"x":99,"y":282},"body":[{"x":99,"y":281}]},"direction":"down"},{"name":"TestPlayer","status":"playing","snake":{"head":{"x":50,"y":10},"body":[{"x":50,"y":9}]},"direction":"down"}]}
+[2025-11-22T15:17:28.642Z] Closing WebSocket...
+[2025-11-22T15:17:28.648Z] ✓ WebSocket closed
+[2025-11-22T15:17:28.650Z] 
+All done! Check ws-messages.txt for full log.
