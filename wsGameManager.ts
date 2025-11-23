@@ -18,7 +18,8 @@ export type ServerMessage =
   | { type: "error"; message: string }
   | { type: "map_data"; width: number; height: number }
   | { type: "game_started_for_you"; userId: string }
-  | { type: "you_died"; message: string };
+  | { type: "you_died"; message: string }
+  | { type: "leaderboard"; maxScore: number; top10: {name: string; score: number}[] };
 
 export interface WSClient {
   ws: any; // WebSocket instance
@@ -82,6 +83,11 @@ export class WSGameManager {
             type: "you_died",
             message: "You died! You went out of bounds."
           }));
+          ws.send(JSON.stringify({
+            type: "leaderboard",
+            maxScore: this.gameEngine.getMaxScore(),
+            top10: this.gameEngine.getTop10()
+          }));
         }
       });
     }
@@ -113,6 +119,13 @@ export class WSGameManager {
               type: "map_data",
               width: mapData.width,
               height: mapData.height
+            }));
+
+            // Send leaderboard
+            ws.send(JSON.stringify({
+              type: "leaderboard",
+              maxScore: this.gameEngine.getMaxScore(),
+              top10: this.gameEngine.getTop10()
             }));
           }
           

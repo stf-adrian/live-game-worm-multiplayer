@@ -1,4 +1,5 @@
 import { LaidibugMovement } from "./entities/laidybug";
+import { readFileSync, writeFileSync, existsSync } from 'fs';
 
 export type PlayerStatus = "idle" | "playing" | "dead";
 export type Direction = "up" | "down" | "left" | "right";
@@ -28,12 +29,14 @@ export interface Laifybug {
 }
 
 export interface Player {
+    cryptoId: string;
     name: string;
     status: PlayerStatus;
     snake?: Snake;
     direction?: Direction;
     lastInstantMove?: number; // Timestamp of last instant move
     deathTime?: number; // Timestamp when player died
+    score: number;
 }
 
 export class GameEngine {
@@ -48,6 +51,8 @@ export class GameEngine {
     private gameTick: number = 1000; // 1 second in milliseconds
     private gameInterval: NodeJS.Timeout | null = null;
     private lastTickTime: number = 0; // Track when the last tick occurred
+    private playersData: Map<string, {name: string; score: number}> = new Map();
+    private playersFile = 'players.json';
 
     constructor(options: { mapWidth?: number; mapHeight?: number; gameTick?: number; proximity?: number; areaSize?: number } = {}) {
         const { mapWidth = 100, mapHeight = 100, gameTick = 1000, proximity = 1, areaSize = 10 } = options;
@@ -69,17 +74,67 @@ export class GameEngine {
                 this.laidibugs.push(new LaidibugMovement(`bug-${ax}-${ay}`, zone, x, y));
             }
         }
+
+        this.loadPlayersData();
+    }
+
+    private loadPlayersData(): void {
+        if (existsSync(this.playersFile)) {
+            try {
+                const data = JSON.parse(readFileSync(this.playersFile, 'utf-8'));
+                this.playersData = new Map(Object.entries(data));
+            } catch (e) {
+                console.log('Failed to load players data:', e);
+            }
+        }
+    }
+
+    private savePlayersData(): void {
+        try {
+            const data = Object.fromEntries(this.playersData);
+            writeFileSync(this.playersFile, JSON.stringify(data, null, 2));
+        } catch (e) {
+            console.log('Failed to save players data:', e);
+        }
+    }
+
+    private savePlayerScore(cryptoId: string): void {
+        const player = this.players.get(cryptoId);
+        if (player) {
+            this.playersData.set(cryptoId, {name: player.name, score: player.score});
+            this.savePlayersData();
+        }
+    }
+
+    public getMaxScore(): number {
+        const scores = Array.from(this.playersData.values()).map(p => p.score);
+        return scores.length > 0 ? Math.max(...scores) : 0;
+    }
+
+    public getTop10(): {name: string; score: number}[] {
+        return Array.from(this.playersData.values())
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 10);
     }
 
     /**
      * Add a player to the game in idle state
      */
     addPlayer(cryptoId: string, name: string): void {
+        const existing = this.playersData.get(cryptoId);
+        const score = existing ? existing.score : 0;
         this.players.set(cryptoId, {
+            cryptoId,
             name,
-            status: "idle"
+            status: "idle",
+            score
         });
-        console.log(`Player added: ${name} (${cryptoId}) - Status: idle`);
+        // Save if new
+        if (!existing) {
+            this.playersData.set(cryptoId, {name, score});
+            this.savePlayersData();
+        }
+        console.log(`Player added: ${name} (${cryptoId}) - Status: idle, Score: ${score}`);
     }
 
     /**
@@ -405,6 +460,7 @@ export class GameEngine {
             console.log(`Player ${player.name} died - out of bounds at (${newHeadPos.x}, ${newHeadPos.y}). Map bounds: (0-${this.mapWidth-1}, 0-${this.mapHeight-1})`);
             player.status = "dead";
             player.deathTime = Date.now();
+            this.savePlayerScore(cryptoId);
             console.log(`Player status set to: ${player.status}`);
             return cryptoId;
         }
@@ -467,6 +523,9 @@ export class GameEngine {
         
         // Check if snake ate food
         const ateFood = this.eatFood(newHeadPos.x, newHeadPos.y);
+        if (ateFood) {
+            player.score++;
+        }
         
         // Update body: always add old head to body
         player.snake.body.unshift(player.snake.head);
@@ -474,6 +533,8 @@ export class GameEngine {
         // If didn't eat anything, remove tail
         if (!ateFood && !ateOtherBody) {
             player.snake.body.pop();
+        } else if (ateOtherBody) {
+            player.score++;
         }
         
         // Update head position

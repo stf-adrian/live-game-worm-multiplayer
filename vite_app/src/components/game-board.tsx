@@ -39,6 +39,8 @@ interface GameMessage {
   cryptoId?: string
   width?: number
   height?: number
+  maxScore?: number
+  top10?: {name: string; score: number}[]
   [key: string]: unknown
 }
 
@@ -67,6 +69,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
   const [viewport, setViewport] = useState({ minX: 0, maxX: 25, minY: 0, maxY: 25, centerX: 12.5, centerY: 12.5 })
   const [prevBodyLength, setPrevBodyLength] = useState(0)
   const [eatAnimationKey, setEatAnimationKey] = useState(0)
+  const [leaderboard, setLeaderboard] = useState<{maxScore: number; top10: {name: string; score: number}[]} | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
   const cryptoIdRef = useRef(cryptoId)
   const playerNameRef = useRef(playerName)
@@ -140,6 +143,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
           case "you_died":
             setIsDead(true)
             setGameStarted(false)
+            break
+          case "leaderboard":
+            setLeaderboard({maxScore: message.maxScore || 0, top10: message.top10 || []})
             break
           case "playerJoined":
             if (message.player?.name) {
@@ -355,6 +361,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}
       >
+        {(!gameStarted || isDead) && leaderboard && (
+          <motion.div
+            className="absolute top-4 left-4 bg-black bg-opacity-75 text-white p-4 rounded z-10"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <h3 className="text-lg font-bold mb-2">Leaderboard</h3>
+            <p className="mb-2">Max Score: {leaderboard.maxScore}</p>
+            <ol className="list-decimal list-inside">
+              {leaderboard.top10.map((p, i) => (
+                <li key={i} className="mb-1">{p.name}: {p.score}</li>
+              ))}
+            </ol>
+          </motion.div>
+        )}
         <motion.svg
           viewBox="0 0 25 25"
           className="w-full h-full max-w-full max-h-full"
