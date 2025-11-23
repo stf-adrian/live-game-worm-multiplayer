@@ -535,6 +535,33 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
                 </motion.g>
               )
             })}
+
+            {/* Cut Body Parts */}
+            {cutBodyParts.map((cutPart, cIdx) => {
+              const FADE_DURATION = 3000
+              const elapsed = currentTime - cutPart.cutTime
+              const opacity = Math.max(0, 1 - elapsed / FADE_DURATION)
+              if (opacity <= 0) return null
+
+              return (
+                <motion.g key={`cut-${cIdx}`} opacity={opacity}>
+                  {cutPart.segments.map((segment, sIdx) => (
+                    <motion.rect
+                      key={`cut-${cIdx}-segment-${sIdx}`}
+                      x={segment.x}
+                      y={segment.y}
+                      width="1"
+                      height="1"
+                      fill="#ff6b6b"
+                      rx="0.2"
+                      initial={{ scale: 1 }}
+                      animate={{ scale: [1, 1.2, 0] }}
+                      transition={{ duration: 3, ease: "easeOut" }}
+                    />
+                  ))}
+                </motion.g>
+              )
+            })}
           </motion.g>
         </motion.svg>
 

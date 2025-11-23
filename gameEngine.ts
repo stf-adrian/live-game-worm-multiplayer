@@ -346,15 +346,46 @@ export class GameEngine {
             player.snake.body = player.snake.body.slice(0, bodyCollisionIndex);
         }
         
+        // Check collision with other players' bodies
+        let ateOtherBody = false;
+        for (const [otherId, otherPlayer] of this.players.entries()) {
+            if (otherId === cryptoId || !otherPlayer.snake || otherPlayer.status !== "playing") continue;
+            
+            const bodyIndex = otherPlayer.snake.body.findIndex(
+                segment => segment.x === newHeadPos.x && segment.y === newHeadPos.y
+            );
+            
+            if (bodyIndex !== -1) {
+                // Collision with other player's body
+                console.log(`Player ${player.name} ate body part of ${otherPlayer.name} at index ${bodyIndex}`);
+                
+                // Cut the eaten player's body from that index
+                const cutSegments = otherPlayer.snake.body.slice(bodyIndex);
+                this.cutBodyParts.push({
+                    segments: cutSegments,
+                    cutTime: Date.now(),
+                    playerName: otherPlayer.name
+                });
+                
+                // Remove old cut body parts (older than 3 seconds)
+                const now = Date.now();
+                this.cutBodyParts = this.cutBodyParts.filter(part => now - part.cutTime < 3000);
+                
+                otherPlayer.snake.body = otherPlayer.snake.body.slice(0, bodyIndex);
+                
+                ateOtherBody = true;
+                break; // Only eat one body part per move
+            }
+        }
+        
         // Check if snake ate food
         const ateFood = this.eatFood(newHeadPos.x, newHeadPos.y);
         
-        if (ateFood) {
-            // Snake grows: add old head as new body segment (don't remove tail)
-            player.snake.body.unshift(player.snake.head);
-        } else {
-            // Normal move: shift body and remove tail
-            player.snake.body.unshift(player.snake.head);
+        // Update body: always add old head to body
+        player.snake.body.unshift(player.snake.head);
+        
+        // If didn't eat anything, remove tail
+        if (!ateFood && !ateOtherBody) {
             player.snake.body.pop();
         }
         
