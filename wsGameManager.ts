@@ -1,5 +1,5 @@
 import { GameEngine } from "./gameEngine";
-import type { Player, Direction } from "./gameEngine";
+import type { Player, Direction, Laifybug, Position, CutBodyPart } from "./gameEngine";
 
 // Message types sent FROM client TO server
 export type ClientMessage = 
@@ -11,11 +11,14 @@ export type ClientMessage =
 // Message types sent FROM server TO clients
 export type ServerMessage =
   | { type: "joined"; cryptoId: string; name: string }
-  | { type: "gameState"; players: Player[] }
+  | { type: "gameState"; me: Player | null; otherPlayers: Player[]; foods: Position[]; allFoods: Position[]; laidybugs: Laifybug[]; cutBodyParts: CutBodyPart[]; viewport: any }
   | { type: "playerJoined"; player: Player }
   | { type: "playerLeft"; cryptoId: string }
   | { type: "gameStarted"; players: Player[] }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "map_data"; width: number; height: number }
+  | { type: "game_started_for_you"; userId: string }
+  | { type: "you_died"; message: string };
 
 export interface WSClient {
   ws: any; // WebSocket instance
@@ -64,6 +67,7 @@ export class WSGameManager {
         otherPlayers: visible.otherPlayers,
         foods: this.gameEngine.getFoods(),
         allFoods: fullGameState.foods, // All foods for minimap
+        laidibugs: fullGameState.laifybugs,
         cutBodyParts: visible.cutBodyParts,
         viewport: visible.viewport
       }));

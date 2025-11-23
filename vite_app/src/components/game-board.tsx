@@ -33,6 +33,7 @@ interface GameMessage {
   foods?: { x: number; y: number }[]
   allFoods?: { x: number; y: number }[]
   cutBodyParts?: CutBodyPart[]
+  laidibugs?: { id: string; x: number; y: number; areaX: number; areaY: number; dir: number }[]
   viewport?: { minX: number; maxX: number; minY: number; maxY: number; centerX: number; centerY: number }
   player?: Player
   cryptoId?: string
@@ -54,6 +55,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
   const [foods, setFoods] = useState<{ x: number; y: number }[]>([])
   const [allFoods, setAllFoods] = useState<{ x: number; y: number }[]>([])
   const [cutBodyParts, setCutBodyParts] = useState<CutBodyPart[]>([])
+  const [laidibugs, setLaidibugs] = useState<{ id: string; x: number; y: number; areaX: number; areaY: number; dir: number }[]>([])
   const [connected, setConnected] = useState(false)
   const [loading, setLoading] = useState(true)
   const [gameStarted, setGameStarted] = useState(false)
@@ -62,7 +64,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
   const [mapWidth, setMapWidth] = useState(100)
   const [mapHeight, setMapHeight] = useState(100)
   const [currentTime, setCurrentTime] = useState(() => Date.now())
-  const [viewport, setViewport] = useState({ minX: 0, maxX: 25, minY: 0, maxY: 25, centerX: 12, centerY: 12 })
+  const [viewport, setViewport] = useState({ minX: 0, maxX: 25, minY: 0, maxY: 25, centerX: 12.5, centerY: 12.5 })
   const [prevBodyLength, setPrevBodyLength] = useState(0)
   const [eatAnimationKey, setEatAnimationKey] = useState(0)
   const wsRef = useRef<WebSocket | null>(null)
@@ -122,6 +124,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
             setFoods(message.foods || [])
             setAllFoods(message.allFoods || [])
             setCutBodyParts(message.cutBodyParts || [])
+            setLaidibugs(message.laidibugs || [])
             if (message.viewport) {
               setViewport(message.viewport)
             }
@@ -384,6 +387,24 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
                 <motion.circle cx={food.x + 0.5} cy={food.y + 0.5} r="0.15" fill="#fff" opacity="0.6" />
               </motion.g>
             ))}
+
+            {/* laidybugs */}
+            {laidibugs.map((bug) => {
+              const angle = bug.dir * 90
+              return (
+                <text
+                  key={bug.id}
+                  x={bug.x + 0.5}
+                  y={bug.y + 0.5}
+                  fontSize="1"
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  transform={`rotate(${angle}, ${bug.x + 0.5}, ${bug.y + 0.5})`}
+                >
+                  🐞
+                </text>
+              )
+            })}
 
             {/* Player Snake */}
             {me?.snake &&

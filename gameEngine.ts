@@ -1,7 +1,9 @@
+import { LaidibugMovement } from "./entities/laidybug";
+
 export type PlayerStatus = "idle" | "playing" | "dead";
 export type Direction = "up" | "down" | "left" | "right";
 
-interface Position {
+export interface Position {
     x: number;
     y: number;
 }
@@ -17,6 +19,14 @@ export interface CutBodyPart {
     playerName: string;
 }
 
+export interface Laifybug {
+    id: string;
+    x: number;
+    y: number;
+    areaX: number;
+    areaY: number;
+}
+
 export interface Player {
     name: string;
     status: PlayerStatus;
@@ -30,17 +40,35 @@ export class GameEngine {
     private players: Map<string, Player>;
     private foods: Position[] = [];
     private cutBodyParts: CutBodyPart[] = [];
+    private laidibugs: LaidibugMovement[] = [];
     private mapWidth: number;
     private mapHeight: number;
+    private proximity: number;
+    private laidibugAreaSize: number;
     private gameTick: number = 1000; // 1 second in milliseconds
     private gameInterval: NodeJS.Timeout | null = null;
     private lastTickTime: number = 0; // Track when the last tick occurred
 
-    constructor(mapWidth: number = 100, mapHeight: number = 100, gameTick: number = 1000) {
+    constructor(options: { mapWidth?: number; mapHeight?: number; gameTick?: number; proximity?: number; areaSize?: number } = {}) {
+        const { mapWidth = 100, mapHeight = 100, gameTick = 1000, proximity = 1, areaSize = 10 } = options;
         this.players = new Map();
         this.mapWidth = mapWidth;
         this.mapHeight = mapHeight;
         this.gameTick = gameTick;
+        this.proximity = proximity;
+        this.laidibugAreaSize = areaSize;
+
+        // Spawn laidybugs
+        const areasX = Math.ceil(this.mapWidth / this.laidibugAreaSize);
+        const areasY = Math.ceil(this.mapHeight / this.laidibugAreaSize);
+        for (let ax = 0; ax < areasX; ax++) {
+            for (let ay = 0; ay < areasY; ay++) {
+                const x = ax * this.laidibugAreaSize + Math.floor(Math.random() * this.laidibugAreaSize);
+                const y = ay * this.laidibugAreaSize + Math.floor(Math.random() * this.laidibugAreaSize);
+                const zone = {x1: ax * this.laidibugAreaSize, y1: ay * this.laidibugAreaSize, x2: ax * this.laidibugAreaSize + this.laidibugAreaSize - 1, y2: ay * this.laidibugAreaSize + this.laidibugAreaSize - 1};
+                this.laidibugs.push(new LaidibugMovement(`bug-${ax}-${ay}`, zone, x, y));
+            }
+        }
     }
 
     /**
@@ -305,9 +333,65 @@ export class GameEngine {
     }
 
     /**
-     * Move a player's snake in its current direction
-     * Returns cryptoId if player died, null otherwise
+     * Move laidybugs
      */
+    private movelaidybugs(): void {
+        for (const bug of this.laidibugs) {
+            // Find closest body segment within proximity
+            let targetSegment: { x: number; y: number } | null = null;
+            let minDist = Infinity;
+            for (const [id, player] of this.players.entries()) {
+                if (player.status !== "playing" || !player.snake) continue;
+                // Check head
+                let dist = Math.abs(player.snake.head.x - bug.x) + Math.abs(player.snake.head.y - bug.y);
+                if (dist <= this.proximity && dist < minDist) {
+                    targetSegment = player.snake.head;
+                    minDist = dist;
+                }
+                // Check body segments
+                for (const segment of player.snake.body) {
+                    dist = Math.abs(segment.x - bug.x) + Math.abs(segment.y - bug.y);
+                    if (dist <= this.proximity && dist < minDist) {
+                        targetSegment = segment;
+                        minDist = dist;
+                    }
+                }
+            }
+
+            if (targetSegment) {
+                bug.moveTowards(targetSegment.x, targetSegment.y);
+            } else {
+                bug.step();
+            }
+
+            // Check if bug is on a player's body segment
+            for (const [id, player] of this.players.entries()) {
+                if (player.status !== "playing" || !player.snake) continue;
+                // Check head
+                if (player.snake.head.x === bug.x && player.snake.head.y === bug.y) {
+                    // If on head, perhaps kill the player or something, but for now, ignore
+                    continue;
+                }
+                // Check body
+                const bodyIndex = player.snake.body.findIndex(segment => segment.x === bug.x && segment.y === bug.y);
+                if (bodyIndex !== -1) {
+                    // Cut the body from that index
+                    console.log(`Laifybug cut ${player.name}'s body at index ${bodyIndex}`);
+                    const cutSegments = player.snake.body.slice(bodyIndex);
+                    this.cutBodyParts.push({
+                        segments: cutSegments,
+                        cutTime: Date.now(),
+                        playerName: player.name
+                    });
+                    player.snake.body = player.snake.body.slice(0, bodyIndex);
+                    // Respawn bug randomly in area
+                    bug.x = bug.zone.x1 + Math.floor(Math.random() * (bug.zone.x2 - bug.zone.x1 + 1));
+                    bug.y = bug.zone.y1 + Math.floor(Math.random() * (bug.zone.y2 - bug.zone.y1 + 1));
+                    break;
+                }
+            }
+        }
+    }
     private movePlayer(player: Player, cryptoId: string): string | null {
         if (!player.snake || !player.direction) {
             return null;
@@ -443,6 +527,9 @@ export class GameEngine {
                 }
             });
 
+            // Move laidybugs
+            this.movelaidybugs();
+
             // Call the callback with the updated game state and dead players
             if (onGameStateUpdate) {
                 onGameStateUpdate(this.getGameState(), deadPlayers);
@@ -463,7 +550,8 @@ export class GameEngine {
                 ...player
             })),
             foods: this.foods,
-            cutBodyParts: this.cutBodyParts
+            cutBodyParts: this.cutBodyParts,
+            laifybugs: this.laidibugs.map(b => ({ id: b.id, x: b.x, y: b.y, areaX: Math.floor(b.zone.x1 / this.laidibugAreaSize), areaY: Math.floor(b.zone.y1 / this.laidibugAreaSize), dir: b.dir }))
         };
     }
 

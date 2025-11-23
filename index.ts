@@ -2,7 +2,7 @@ import { GameEngine } from "./gameEngine";
 import { WSGameManager } from "./wsGameManager";
 
 // Initialize GameEngine
-const gameEngine = new GameEngine(100, 100, 300);
+const gameEngine = new GameEngine({ mapWidth: 100, mapHeight: 100, gameTick: 300, proximity: 1 ,areaSize:25});
 
 // Create server first, then pass to WSGameManager
 let wsGameManager: WSGameManager;
