@@ -217,6 +217,9 @@ export class GameEngine {
         return false;
     }
 
+    getFoods(){
+        return this.foods;
+    }
     /**
      * Start the game for a specific player
      */
@@ -432,6 +435,13 @@ export class GameEngine {
 
             // Update last tick time
             this.lastTickTime = currentTickTime;
+
+            // Remove dead players after 5 seconds
+            this.players.forEach((player, cryptoId) => {
+                if (player.status === "dead" && player.deathTime && Date.now() - player.deathTime > 5000) {
+                    this.removePlayer(cryptoId);
+                }
+            });
 
             // Call the callback with the updated game state and dead players
             if (onGameStateUpdate) {

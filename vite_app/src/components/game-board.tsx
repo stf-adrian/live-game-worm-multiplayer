@@ -85,31 +85,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
     return () => clearInterval(interval)
   }, [])
 
-  useEffect(() => {
-    const currentLength = me?.snake?.body.length || 0
-    if (currentLength > prevBodyLength) {
-      console.log("Eating detected! Length:", currentLength, "Previous:", prevBodyLength)
-      setEatAnimationKey(Date.now())
-      setTimeout(() => setEatAnimationKey(0), 300)
-    }
-    setPrevBodyLength(currentLength)
-  }, [me?.snake?.body.length, prevBodyLength])
-
-  const sendMessage = useCallback((message: GameMessage, ws?: WebSocket) => {
-    const socket = ws || wsRef.current
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(message))
-    }
-  }, [])
-
-  useEffect(() => {
+  const connect = useCallback(() => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      console.log("WebSocket already connected, skipping")
+      console.log("WebSocket already connected")
       return
     }
 
     if (wsRef.current && wsRef.current.readyState === WebSocket.CONNECTING) {
-      console.log("WebSocket already connecting, skipping")
+      console.log("WebSocket already connecting")
       return
     }
 
@@ -185,25 +168,26 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
       setConnected(false)
       wsRef.current = null
     }
-
-    return () => {
-      console.log("Cleanup: closing WebSocket")
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        wsRef.current.close()
-      }
-    }
   }, [])
 
-  const handleStartGame = () => {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      setIsDead(false)
-      wsRef.current.send(
-        JSON.stringify({
-          type: "start",
-          cryptoId,
-        }),
-      )
+  useEffect(() => {
+    connect()
+  }, [connect])
 
+  const handleStartGame = () => {
+    if (!connected) {
+      setLoading(true)
+      connect()
+    } else {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        setIsDead(false)
+        wsRef.current.send(
+          JSON.stringify({
+            type: "start",
+            cryptoId,
+          }),
+        )
+      }
     }
   }
 
@@ -221,11 +205,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ cryptoId, playerName, onLo
 
   const handleDirectionPress = (direction: "up" | "down" | "left" | "right") => {
     if (connected && gameStarted) {
-      sendMessage({
-        type: "move",
-        cryptoId,
-        direction,
-      })
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({
+          type: "move",
+          cryptoId,
+          direction,
+        }))
+      }
     }
   }
 

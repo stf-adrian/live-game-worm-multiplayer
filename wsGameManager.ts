@@ -62,7 +62,7 @@ export class WSGameManager {
         type: "gameState",
         me: me || null,
         otherPlayers: visible.otherPlayers,
-        foods: visible.foods,
+        foods: this.gameEngine.getFoods(),
         allFoods: fullGameState.foods, // All foods for minimap
         cutBodyParts: visible.cutBodyParts,
         viewport: visible.viewport
